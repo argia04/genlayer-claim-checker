@@ -75,20 +75,39 @@ Respond with JSON only:
                 leader = json.loads(leader_result.calldata)
             except (TypeError, ValueError):
                 return False
-            if leader.get("verdict") not in VERDICTS:
+            # Reject extra/missing/wrong-typed fields so the leader cannot
+            # smuggle audit fields (claim, source_url, submitter) past the
+            # validators and into the stored record.
+            if not isinstance(leader, dict):
+                return False
+            if set(leader.keys()) != {"verdict", "confidence", "reasoning"}:
+                return False
+            if leader["verdict"] not in VERDICTS:
+                return False
+            if isinstance(leader["confidence"], bool) or not isinstance(
+                leader["confidence"], int
+            ):
+                return False
+            if leader["confidence"] < 0 or leader["confidence"] > 100:
+                return False
+            if not isinstance(leader["reasoning"], str) or len(leader["reasoning"]) > 600:
                 return False
             # Independently fetch the same source and judge it; agree only
             # on the same verdict label. Confidence/reasoning may differ.
             mine = json.loads(evaluate())
             return mine["verdict"] == leader["verdict"]
 
-        agreed = gl.vm.run_nondet_unsafe(leader_fn, validator_fn)
+        agreed = json.loads(gl.vm.run_nondet_unsafe(leader_fn, validator_fn))
+        # Copy only verdict/confidence/reasoning from the leader result;
+        # audit fields always come from the actual call, never the leader.
         record = json.dumps(
             {
                 "claim": claim,
                 "source_url": source_url,
                 "submitter": str(gl.message.sender_address),
-                **json.loads(agreed),
+                "verdict": agreed["verdict"],
+                "confidence": agreed["confidence"],
+                "reasoning": agreed["reasoning"],
             },
             sort_keys=True,
         )

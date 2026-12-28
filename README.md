@@ -5,9 +5,11 @@ fetch the source (native web access) and ask their LLM whether the source
 **supports**, **contradicts**, or **cannot verify** the claim. Consensus is
 reached on the verdict label via a custom equivalence-principle validator:
 each validator re-fetches and re-judges the same source and agrees only if
-its own verdict matches the leader's. The agreed verdict, confidence,
-reasoning, claim, source, and submitter are stored on-chain as a permanent
-audit trail.
+its own verdict matches the leader's. Validators also reject leader results
+with extra, missing, or wrong-typed fields, and only
+verdict/confidence/reasoning are copied from the leader result — the claim,
+source, and submitter in the stored record always come from the actual call,
+so the audit trail cannot be overwritten by the leader.
 
 ## Why this needs GenLayer
 
